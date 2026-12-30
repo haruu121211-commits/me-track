@@ -21,12 +21,13 @@ import {
    Config မထည့်သေးပါက Local Mode (Browser localStorage) နဲ့ အလိုအလျောက် အလုပ်လုပ်ပါမည်။
    ========================================================================= */
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+    apiKey: "AIzaSyA2vPpHdaMuqeSgc4uOtINhrZyYd-ZQ2TI",
+  authDomain: "mytimetrack-34cd7.firebaseapp.com",
+  projectId: "mytimetrack-34cd7",
+  storageBucket: "mytimetrack-34cd7.firebasestorage.app",
+  messagingSenderId: "402705924840",
+  appId: "1:402705924840:web:f374d00f4208e72b093f5d",
+  measurementId: "G-X9EJF02L86"
 };
 
 const isFirebaseConfigured = !firebaseConfig.apiKey.startsWith("YOUR_");
