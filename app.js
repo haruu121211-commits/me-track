@@ -3,6 +3,9 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -201,24 +204,74 @@ async function saveCategories(categories) {
     renderAll();
   }
 }
-
 /* =========================================================================
-   5. AUTHENTICATION SETUP
+   5. AUTHENTICATION SETUP (Google + Email/Password)
    ========================================================================= */
 const authStatusBadge = document.getElementById("authStatusBadge");
 const loginBtn = document.getElementById("loginBtn");
+const emailLoginBtn = document.getElementById("emailLoginBtn");
 const logoutBtn = document.getElementById("logoutBtn");
 const userProfile = document.getElementById("userProfile");
 const userAvatar = document.getElementById("userAvatar");
 const userName = document.getElementById("userName");
 const openSyncHelpBtn = document.getElementById("openSyncHelpBtn");
 
+// Email Auth Modal Elements
+const authModal = document.getElementById("authModal");
+const authForm = document.getElementById("authForm");
+const authModalTitle = document.getElementById("authModalTitle");
+const authEmail = document.getElementById("authEmail");
+const authPassword = document.getElementById("authPassword");
+const authMessage = document.getElementById("authMessage");
+const authSubmitBtn = document.getElementById("authSubmitBtn");
+const authSwitchText = document.getElementById("authSwitchText");
+const authToggleModeBtn = document.getElementById("authToggleModeBtn");
+const forgotPasswordBtn = document.getElementById("forgotPasswordBtn");
+let isSignUpMode = false;
+
+function showAuthMessage(msg, type = "error") {
+  authMessage.textContent = msg;
+  authMessage.className = `auth-msg ${type}`;
+}
+
+function clearAuthMessage() {
+  authMessage.textContent = "";
+  authMessage.className = "auth-msg hidden";
+}
+
+function setAuthMode(signUp) {
+  isSignUpMode = signUp;
+  clearAuthMessage();
+  authModalTitle.textContent = signUp ? "Create Account" : "Sign in with Email";
+  authSubmitBtn.textContent = signUp ? "Create Account" : "Sign In";
+  authSwitchText.textContent = signUp ? "Already have an account?" : "Don't have an account?";
+  authToggleModeBtn.textContent = signUp ? "Sign In" : "Create Account";
+  forgotPasswordBtn.classList.toggle("hidden", signUp);
+}
+
+function friendlyAuthError(err) {
+  switch (err.code) {
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Email သို့မဟုတ် Password မှားနေပါသည်။";
+    case "auth/email-already-in-use":
+      return "ဒီ Email နဲ့ Account ဖွင့်ပြီးသား ဖြစ်နေပါသည်။ Sign In ဝင်ပါ။";
+    case "auth/weak-password":
+      return "Password သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။";
+    case "auth/invalid-email":
+      return "Email ပုံစံ မမှန်ကန်ပါ။";
+    default:
+      return err.message;
+  }
+}
+
 function initAuth() {
   if (!isFirebaseConfigured) {
     openSyncHelpBtn.classList.remove("hidden");
-    loginBtn.addEventListener("click", () => {
-      document.getElementById("syncModal").classList.remove("hidden");
-    });
+    const openHelp = () => document.getElementById("syncModal").classList.remove("hidden");
+    loginBtn.addEventListener("click", openHelp);
+    emailLoginBtn.addEventListener("click", openHelp);
     loadLocalData();
     populateCategorySelects();
     renderAll();
@@ -234,6 +287,55 @@ function initAuth() {
     }
   });
 
+  emailLoginBtn.addEventListener("click", () => {
+    setAuthMode(false);
+    authForm.reset();
+    authModal.classList.remove("hidden");
+  });
+
+  document.getElementById("closeAuthModalBtn").addEventListener("click", () => {
+    authModal.classList.add("hidden");
+  });
+
+  authToggleModeBtn.addEventListener("click", () => {
+    setAuthMode(!isSignUpMode);
+  });
+
+  authForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearAuthMessage();
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+
+    authSubmitBtn.disabled = true;
+    try {
+      if (isSignUpMode) {
+        await createUserWithEmailAndPassword(auth, email, password);
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+      }
+      authModal.classList.add("hidden");
+    } catch (err) {
+      showAuthMessage(friendlyAuthError(err), "error");
+    } finally {
+      authSubmitBtn.disabled = false;
+    }
+  });
+
+  forgotPasswordBtn.addEventListener("click", async () => {
+    const email = authEmail.value.trim();
+    if (!email) {
+      showAuthMessage("Password reset လုပ်ရန် Email အရင်ထည့်ပေးပါ။", "error");
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      showAuthMessage("Password reset link ကို Email ထဲသို့ ပို့ပေးလိုက်ပါပြီ (Spam folder ပါ စစ်ကြည့်ပါ)။", "success");
+    } catch (err) {
+      showAuthMessage(friendlyAuthError(err), "error");
+    }
+  });
+
   logoutBtn.addEventListener("click", async () => {
     await signOut(auth);
   });
@@ -245,10 +347,16 @@ function initAuth() {
     if (user) {
       currentUser = user;
       loginBtn.classList.add("hidden");
+      emailLoginBtn.classList.add("hidden");
       userProfile.classList.remove("hidden");
-      userAvatar.src = user.photoURL || "";
+      if (user.photoURL) {
+        userAvatar.src = user.photoURL;
+        userAvatar.classList.remove("hidden");
+      } else {
+        userAvatar.classList.add("hidden");
+      }
       userName.textContent = user.displayName || user.email;
-      authStatusBadge.textContent = "Google Synced";
+      authStatusBadge.textContent = "Cloud Synced";
       authStatusBadge.className = "status-badge cloud";
 
       // Subscribe to Categories
@@ -273,6 +381,7 @@ function initAuth() {
     } else {
       currentUser = null;
       loginBtn.classList.remove("hidden");
+      emailLoginBtn.classList.remove("hidden");
       userProfile.classList.add("hidden");
       authStatusBadge.textContent = "Local Mode";
       authStatusBadge.className = "status-badge local";
